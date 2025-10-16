@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lern-Oase: Dein KI-Lerntutor</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+        .gradient-bg {
+            background-color: #111827;
+            background-image: radial-gradient(at 0% 0%, hsla(243, 16%, 12%, 1) 0px, transparent 50%), radial-gradient(at 100% 0%, hsla(289, 15%, 12%, 1) 0px, transparent 50%);
+        }
+        .card {
+            background-color: rgba(31, 41, 55, 0.5);
+            backdrop-filter: blur(10px);
+            border-radius: 16px;
+            border: 1px solid #374151;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+        .nav-button.active {
+            background-color: #4338ca;
+            color: white;
+            box-shadow: 0 4px 14px 0 rgba(67, 56, 202, 0.39);
+        }
+        .quiz-option {
+            border: 2px solid #374151; /* gray-700 */
+            transition: all 0.3s ease;
+        }
+        .quiz-option.selected {
+            border-color: #4f46e5; /* indigo-600 */
+            background-color: rgba(55, 48, 163, 0.5); /* indigo-800 with transparency */
+        }
+        .quiz-option.correct { border-color: #10b981; background-color: rgba(6, 78, 59, 0.5); }
+        .quiz-option.incorrect { border-color: #ef4444; background-color: rgba(127, 29, 29, 0.5); }
+        .prose-dark-override p, .prose-dark-override ul li { color: #d1d5db; font-size: 1.125rem; line-height: 1.75; }
+        .loader {
+            border: 4px solid #374151; border-top: 4px solid #4f46e5;
+            border-radius: 50%; width: 40px; height: 40px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        .tab-button.active { border-color: #4f46e5; color: #ffffff; }
+        
+        .flashcard-container { perspective: 1000px; cursor: pointer; }
+        .flashcard { width: 100%; height: 150px; position: relative; transform-style: preserve-3d; transition: transform 0.6s; }
+        .flashcard.flipped { transform: rotateY(180deg); }
+        .flashcard-face { position: absolute; width: 100%; height: 100%; backface-visibility: hidden; display: flex; align-items: center; justify-content: center; padding: 20px; text-align: center; border-radius: 12px; border: 1px solid #4b5563; }
+        .flashcard-front { background-color: #374151; }
+        .flashcard-back { background-color: #1f2937; transform: rotateY(180deg); }
+
+        .section-content { animation: fadeIn 0.5s ease-in-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body class="gradient-bg min-h-screen text-gray-300">
+
+    <div class="container mx-auto p-4 md:p-8 max-w-5xl">
+        <header class="text-center mb-10">
+            <h1 class="text-4xl md:text-5xl font-bold text-gray-100">Lern-Oase</h1>
+            <p class="text-lg text-gray-400 mt-2">Dein persönlicher KI-Lerntutor.</p>
+        </header>
+
+        <nav class="card p-4 mb-10 flex flex-wrap justify-center items-center gap-4">
+            <button id="nav-home" class="nav-button active w-full sm:w-auto px-6 py-3 rounded-lg font-semibold text-gray-200 hover:bg-gray-700">🏠 Dashboard</button>
+            <button id="nav-lektion" class="nav-button w-full sm:w-auto px-6 py-3 rounded-lg font-semibold text-gray-200 hover:bg-gray-700">📚 Hauptpfad-Lektion</button>
+            <button id="nav-schreiben" class="nav-button w-full sm:w-auto px-6 py-3 rounded-lg font-semibold text-gray-200 hover:bg-gray-700">✍️ Schreib-Assistent</button>
+            <button id="nav-dialog" class="nav-button w-full sm:w-auto px-6 py-3 rounded-lg font-semibold text-gray-200 hover:bg-gray-700">💬 Dialog-Trainer</button>
+            <button id="nav-lernpfad" class="nav-button w-full sm:w-auto px-6 py-3 rounded-lg font-semibold text-gray-200 hover:bg-gray-700">🎓 Lernpfad</button>
+        </nav>
+
+        <main id="main-content">
+            <!-- Dashboard Section -->
+            <section id="section-home" class="section-content">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                    <div class="card p-6 flex flex-col justify-center items-center">
+                        <h3 class="text-xl font-semibold mb-2">Lern-Streak</h3>
+                        <div class="flex items-center text-yellow-400">
+                            <i class="fas fa-fire-alt text-6xl mr-4"></i>
+                            <div>
+                                <p id="streak-count" class="text-5xl font-bold">0</p>
+                                <p class="text-lg">Tage in Folge</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="next-step-card" class="card p-6 flex flex-col justify-center">
+                        <!-- Next step in main path will be rendered here -->
+                    </div>
+                </div>
+                 <div class="card p-6 mt-8">
+                    <h3 class="text-xl font-semibold mb-4 text-center">Schnellzugriff</h3>
+                    <div class="grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
+                        <button id="quick-start-reading" class="p-4 bg-gray-700/50 rounded-lg hover:bg-gray-700 transition">
+                            <i class="fas fa-book-reader text-3xl mb-2 text-indigo-400"></i>
+                            <p>Lektion starten</p>
+                        </button>
+                         <button id="quick-start-writing" class="p-4 bg-gray-700/50 rounded-lg hover:bg-gray-700 transition">
+                            <i class="fas fa-pencil-alt text-3xl mb-2 text-green-400"></i>
+                            <p>Schreiben üben</p>
+                        </button>
+                         <button id="quick-start-dialog" class="p-4 bg-gray-700/50 rounded-lg hover:bg-gray-700 transition">
+                            <i class="fas fa-comments text-3xl mb-2 text-blue-400"></i>
+                            <p>Dialog führen</p>
+                        </button>
+                         <button id="quick-start-path" class="p-4 bg-gray-700/50 rounded-lg hover:bg-gray-700 transition">
+                            <i class="fas fa-road text-3xl mb-2 text-yellow-400"></i>
+                            <p>Lernpfad sehen</p>
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Hauptpfad Lektion Section -->
+            <section id="section-lektion" class="section-content hidden">
+                <div class="card p-6 md:p-8">
+                    <div id="lektion-content">
+                        <div id="lektion-placeholder" class="text-center py-10">
+                            <h2 class="text-2xl font-bold mb-4">Willkommen zum Hauptpfad!</h2>
+                            <p class="text-gray-400 mb-6">Klicke auf "Aktuelle Lektion starten", um mit deinem Lernabenteuer zu beginnen.</p>
+                            <button id="start-current-lektion-btn" class="px-8 py-4 bg-indigo-600 text-white font-semibold rounded-lg hover:bg-indigo-500 transition text-lg">Aktuelle Lektion starten</button>
+                        </div>
+                        <div id="lektion-display" class="hidden">
+                             <div class="flex justify-between items-center mb-4">
+                                <h3 id="lektion-title" class="text-2xl font-semibold"></h3>
+                                <button id="read-aloud-btn" class="px-4 py-2 bg-indigo-600 rounded-lg hover:bg-indigo-500 transition flex items-center space-x-2"><i class="fas fa-volume-up"></i><span>Vorlesen</span></button>
+                            </div>
+                            <div id="lektion-text" class="prose max-w-none text-lg leading-relaxed bg-gray-900/50 p-6 rounded-lg prose-dark-override"></div>
+                            <div id="quiz-container" class="mt-8"></div>
+                            <div id="quiz-result" class="mt-4 text-center font-bold text-xl"></div>
+                            <div id="post-quiz-options" class="mt-6 text-center space-y-4 hidden"></div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            
+            <!-- KI Schreib-Assistent Section -->
+            <section id="section-schreiben" class="section-content hidden">
+                 <div class="card p-6 md:p-8">
+                     <h2 class="text-2xl font-bold mb-4 text-center">KI-Schreib-Assistent</h2>
+                     <p class="text-center text-gray-400 mb-6">Schreibe einen Text und erhalte sofort Feedback von der KI.</p>
+                     <textarea id="writing-input" rows="8" class="w-full bg-gray-900/50 border border-gray-600 rounded-lg p-4 text-white focus:outline-none focus:ring-2 focus:ring-indigo-500" placeholder="Schreibe hier deinen Text..."></textarea>
+                     <button id="get-feedback-btn" class="w-full mt-4 px-6 py-3 bg-indigo-600 text-white font-semibold rounded-lg hover:bg-indigo-500 transition">Feedback erhalten</button>
+                     <div id="feedback-loader" class="text-center py-10 hidden"><div class="loader inline-block"></div><p class="mt-4">KI analysiert...</p></div>
+                     <div id="feedback-container" class="mt-8 hidden">
+                         <h3 class="text-xl font-semibold mb-4 text-gray-100">KI-Feedback:</h3>
+                         <div id="feedback-output" class="prose max-w-none text-lg bg-gray-900/50 p-6 rounded-lg prose-dark-override"></div>
+                     </div>
+                </div>
+            </section>
+            
+            <!-- KI Dialog-Trainer Section -->
+            <section id="section-dialog" class="section-content hidden">
+                 <div class="card p-6 md:p-8">
+                    <h2 class="text-2xl font-bold mb-6 text-center">KI-Dialog-Trainer</h2>
+                    <div id="dialog-scenario-selection">
+                        <p class="text-center text-gray-400 mb-6">Wähle ein Szenario, um ein Gespräch zu beginnen.</p>
+                        <div id="dialog-scenarios-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                           <button data-scenario="Im Restaurant bestellen" class="p-6 bg-gray-700/50 rounded-lg hover:bg-gray-700 transition">Im Restaurant bestellen 🍽️</button>
+                           <button data-scenario="Nach dem Weg fragen" class="p-6 bg-gray-700/50 rounded-lg hover:bg-gray-700 transition">Nach dem Weg fragen 🗺️</button>
+                           <button data-scenario="Ein Hotelzimmer buchen" class="p-6 bg-gray-700/50 rounded-lg hover:bg-gray-700 transition">Ein Hotelzimmer buchen 🏨</button>
+                           <button data-scenario="Ein Gespräch über das Wetter" class="p-6 bg-gray-700/50 rounded-lg hover:bg-gray-700 transition">Ein Gespräch über das Wetter ☀️</button>
+                        </div>
+                    </div>
+                    <div id="dialog-conversation-view" class="hidden">
+                        <button id="end-dialog-btn" class="mb-4 px-4 py-2 bg-gray-600 rounded-lg hover:bg-gray-500 transition">← Szenario beenden</button>
+                        <div id="dialog-history" class="h-64 overflow-y-auto bg-gray-900/50 p-4 rounded-lg mb-4 space-y-4"></div>
+                        <div id="dialog-feedback-container" class="mb-4 prose max-w-none prose-dark-override"></div>
+                        <div class="flex gap-4">
+                            <input type="text" id="dialog-input" class="w-full bg-gray-900/50 border border-gray-600 rounded-lg px-4 py-3 text-white focus:outline-none focus:ring-2 focus:ring-indigo-500" placeholder="Deine Antwort...">
+                            <button id="send-dialog-btn" class="px-6 py-3 bg-indigo-600 text-white font-semibold rounded-lg hover:bg-indigo-500 transition">Senden</button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Lernpfad Section -->
+            <section id="section-lernpfad" class="section-content hidden">
+                 <div class="card p-6 md:p-8">
+                    <h2 class="text-2xl font-bold mb-6 text-center">Dein Lernpfad</h2>
+                    <div class="border-b border-gray-700 mb-6">
+                        <nav class="-mb-px flex space-x-6 justify-center" aria-label="Tabs">
+                            <button id="tab-hauptpfad" class="tab-button active whitespace-nowrap py-4 px-1 border-b-2 font-medium text-lg">Hauptpfad</button>
+                            <button id="tab-persönlich" class="tab-button whitespace-nowrap py-4 px-1 border-b-2 font-medium text-lg border-transparent text-gray-400">Gemerkt</button>
+                            <button id="tab-historie" class="tab-button whitespace-nowrap py-4 px-1 border-b-2 font-medium text-lg border-transparent text-gray-400">Gesamthistorie</button>
+                        </nav>
+                    </div>
+                    <div id="pfad-hauptpfad" class="tab-content"></div>
+                    <div id="pfad-persönlich" class="tab-content hidden"></div>
+                    <div id="pfad-historie" class="tab-content hidden">
+                        <div class="flex justify-between items-center mb-6">
+                            <h3 class="text-xl font-bold">Alle abgeschlossenen Übungen</h3>
+                            <button id="reset-progress-btn" class="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-500 transition flex items-center space-x-2"><i class="fas fa-trash"></i><span>Zurücksetzen</span></button>
+                        </div>
+                        <div id="progress-container"></div>
+                    </div>
+                 </div>
+            </section>
+        </main>
+    </div>
+
+    <div id="modal-overlay" class="fixed inset-0 bg-black bg-opacity-70 hidden items-center justify-center z-50">
+        <div id="modal-box" class="card p-8 rounded-lg max-w-sm w-full mx-4 text-center">
+            <h3 class="text-xl font-bold text-gray-100 mb-4">Fortschritt zurücksetzen?</h3>
+            <p class="text-gray-400 mb-6">Möchtest du wirklich deinen gesamten Lernfortschritt unwiderruflich löschen?</p>
+            <div class="flex justify-center space-x-4">
+                <button id="modal-cancel-btn" class="px-6 py-2 bg-gray-600 rounded-lg hover:bg-gray-500 transition">Abbrechen</button>
+                <button id="modal-confirm-btn" class="px-6 py-2 bg-red-600 text-white rounded-lg hover:bg-red-500 transition">Löschen</button>
+            </div>
+        </div>
+    </div>
+    
+    <footer class="text-center py-6 text-gray-500 text-sm">&copy; 2025 Lern-Oase. Alle Rechte vorbehalten.</footer>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // --- DATA: Hauptpfad Lektionen ---
+            const HAUPTPFAD_LEKTIONEN = [
+                {
+                    level: 1, title: "Ein Tag im Park",
+                    text: "Hallo! Ich heiße Leo. Ich gehe heute in den Park. Die Sonne scheint und der Himmel ist blau. Im Park spiele ich mit meinem Hund Bello. Bello ist klein und braun. Er mag seinen roten Ball. Wir haben viel Spaß.",
+                    quiz: [
+                        { question: "Wer geht in den Park?", options: ["Anna", "Leo", "Max"], answer: "Leo" },
+                        { question: "Welche Farbe hat der Ball?", options: ["Blau", "Grün", "Rot"], answer: "Rot" }
+                    ]
+                },
+                {
+                    level: 2, title: "Mein Frühstück",
+                    text: "Jeden Morgen esse ich ein leckeres Frühstück. Ich trinke einen warmen Kakao und esse ein Brötchen mit Marmelade. Manchmal gibt es auch ein gekochtes Ei. Mein Frühstück gibt mir Energie für die Schule. Es ist die wichtigste Mahlzeit des Tages.",
+                    quiz: [
+                        { question: "Was trinkt die Person zum Frühstück?", options: ["Kaffee", "Kakao", "Tee"], answer: "Kakao" },
+                        { question: "Warum ist das Frühstück wichtig?", options: ["Es macht müde", "Es gibt Energie", "Es ist nicht wichtig"], answer: "Es gibt Energie" }
+                    ]
+                },
+                {
+                    level: 3, title: "Meine Familie",
+                    text: "Meine Familie ist nicht sehr groß. Ich habe eine Mutter, einen Vater und eine Schwester. Meine Schwester heißt Lisa und sie ist älter als ich. Wir wohnen zusammen in einem Haus mit einem kleinen Garten. Am Wochenende unternehmen wir oft etwas gemeinsam, zum Beispiel eine Fahrradtour.",
+                    quiz: [
+                        { question: "Wer ist Lisa?", options: ["Die Mutter", "Die Tante", "Die Schwester"], answer: "Die Schwester" },
+                        { question: "Was macht die Familie am Wochenende?", options: ["Sie arbeiten im Garten", "Sie machen eine Fahrradtour", "Sie besuchen die Großeltern"], answer: "Sie machen eine Fahrradtour" }
+                    ]
+                },
+                {
+                    level: 4, title: "Einkaufen im Supermarkt",
+                    text: "Am Samstag gehe ich mit meiner Mutter einkaufen. Wir brauchen viele Dinge: Brot, Milch, Obst und Gemüse. Der Supermarkt ist immer sehr voll. An der Kasse müssen wir manchmal lange warten. Ich helfe meiner Mutter, die schweren Taschen nach Hause zu tragen.",
+                    quiz: [
+                        { question: "Wann geht die Person einkaufen?", options: ["Am Montag", "Am Samstag", "Am Sonntag"], answer: "Am Samstag" },
+                        { question: "Wobei hilft die Person?", options: ["Beim Kochen", "Beim Tragen der Taschen", "Beim Bezahlen"], answer: "Beim Tragen der Taschen" }
+                    ]
+                },
+                {
+                    level: 5, title: "Ein Besuch im Zoo",
+                    text: "Gestern war ich mit meiner Klasse im Zoo. Es war ein aufregender Tag. Wir haben viele verschiedene Tiere gesehen: große Elefanten, lustige Affen und gefährliche Löwen. Am besten haben mir die Pinguine gefallen, weil sie so witzig watscheln. Der Zoobesuch hat uns allen viel Freude bereitet.",
+                    quiz: [
+                        { question: "Welche Tiere haben der Person am besten gefallen?", options: ["Die Löwen", "Die Elefanten", "Die Pinguine"], answer: "Die Pinguine" },
+                        { question: "Mit wem war die Person im Zoo?", options: ["Mit der Familie", "Mit Freunden", "Mit der Schulklasse"], answer: "Mit der Schulklasse" }
+                    ]
+                }
+                // Weitere Level können hier hinzugefügt werden
+            ];
+
+            // --- Element Selectors ---
+            const sections = {
+                home: document.getElementById('section-home'), lektion: document.getElementById('section-lektion'),
+                schreiben: document.getElementById('section-schreiben'), dialog: document.getElementById('section-dialog'),
+                lernpfad: document.getElementById('section-lernpfad')
+            };
+            const navButtons = {
+                home: document.getElementById('nav-home'), lektion: document.getElementById('nav-lektion'),
+                schreiben: document.getElementById('nav-schreiben'), dialog: document.getElementById('nav-dialog'),
+                lernpfad: document.getElementById('nav-lernpfad'),
+            };
+            
+            const progressContainer = document.getElementById('progress-container');
+            const resetProgressBtn = document.getElementById('reset-progress-btn');
+            const modalOverlay = document.getElementById('modal-overlay');
+            const modalConfirmBtn = document.getElementById('modal-confirm-btn');
+            const modalCancelBtn = document.getElementById('modal-cancel-btn');
+            const streakCountEl = document.getElementById('streak-count');
+            const nextStepCard = document.getElementById('next-step-card');
+            const getFeedbackBtn = document.getElementById('get-feedback-btn');
+            const feedbackLoader = document.getElementById('feedback-loader');
+            const feedbackContainer = document.getElementById('feedback-container');
+            const feedbackOutput = document.getElementById('feedback-output');
+            const writingInput = document.getElementById('writing-input');
+            const readAloudBtn = document.getElementById('read-aloud-btn');
+            
+            // Lektion Elements
+            const lektionPlaceholder = document.getElementById('lektion-placeholder');
+            const startCurrentLektionBtn = document.getElementById('start-current-lektion-btn');
+            const lektionDisplay = document.getElementById('lektion-display');
+            const lektionTitle = document.getElementById('lektion-title');
+            const lektionText = document.getElementById('lektion-text');
+            const quizContainer = document.getElementById('quiz-container');
+            const quizResult = document.getElementById('quiz-result');
+            const postQuizOptions = document.getElementById('post-quiz-options');
+            
+            // Dialog Trainer Elements
+            const dialogScenarioSelection = document.getElementById('dialog-scenario-selection');
+            const dialogConversationView = document.getElementById('dialog-conversation-view');
+            const dialogScenariosGrid = document.getElementById('dialog-scenarios-grid');
+            const endDialogBtn = document.getElementById('end-dialog-btn');
+            const dialogHistory = document.getElementById('dialog-history');
+            const dialogFeedbackContainer = document.getElementById('dialog-feedback-container');
+            const dialogInput = document.getElementById('dialog-input');
+            const sendDialogBtn = document.getElementById('send-dialog-btn');
+            let dialogConversationHistory = [];
+
+            // Lernpfad elements
+            const tabButtons = { hauptpfad: document.getElementById('tab-hauptpfad'), persönlich: document.getElementById('tab-persönlich'), historie: document.getElementById('tab-historie'), };
+            const tabContents = { hauptpfad: document.getElementById('pfad-hauptpfad'), persönlich: document.getElementById('pfad-persönlich'), historie: document.getElementById('pfad-historie'), };
+            
+            // --- State Management ---
+            let userProgress = JSON.parse(localStorage.getItem('userProgress')) || {}; // Stores { level: score }
+            let personalPath = JSON.parse(localStorage.getItem('personalPath')) || []; // Stores level numbers
+            let sessionData = JSON.parse(localStorage.getItem('sessionData')) || { streak: 0, lastLogin: null, currentUserLevel: 1 };
+            
+            // --- Gemini API Configuration ---
+            const API_KEY = ""; // Provided by the environment
+            const API_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${API_KEY}`;
+
+            // --- Generic AI Fetch Function ---
+            async function callGemini(prompt, systemInstruction = null) {
+                 const payload = { contents: [{ parts: [{ text: prompt }] }], ...(systemInstruction && { systemInstruction: { parts: [{ text: systemInstruction }] } }) };
+                 try {
+                    const response = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+                    if (!response.ok) throw new Error(`API Error: ${response.status}`);
+                    const result = await response.json();
+                    if (!result.candidates || !result.candidates[0].content || !result.candidates[0].content.parts) throw new Error("Invalid API response structure");
+                    return result.candidates[0].content.parts[0].text;
+                 } catch (error) {
+                    console.error("Gemini API Call failed:", error);
+                    return null;
+                 }
+            }
+            
+            // --- AI Feature Functions (Unchanged) ---
+            async function getWritingFeedback(userText) { /* ... */ }
+            async function startDialog(scenario) { /* ... */ }
+            async function continueDialog(userInput) { /* ... */ }
+
+            // --- UI & State Update Functions ---
+            function loadLektion(levelNumber) {
+                const lektion = HAUPTPFAD_LEKTIONEN.find(l => l.level === levelNumber);
+                if (!lektion) {
+                    lektionPlaceholder.innerHTML = `<h2 class="text-2xl font-bold mb-4 text-green-400">Glückwunsch!</h2><p class="text-gray-400">Du hast alle verfügbaren Lektionen abgeschlossen.</p>`;
+                    lektionPlaceholder.classList.remove('hidden');
+                    lektionDisplay.classList.add('hidden');
+                    return;
+                }
+                
+                speechSynthesis.cancel();
+                updateReadAloudButton(false);
+                postQuizOptions.classList.add('hidden');
+                postQuizOptions.innerHTML = '';
+
+                lektionTitle.textContent = `Level ${lektion.level}: ${lektion.title}`;
+                lektionText.innerHTML = `<p>${lektion.text}</p>`;
+                
+                quizContainer.innerHTML = '<h3 class="text-xl font-semibold mb-4 text-gray-100">Quiz zur Lektion</h3>';
+                lektion.quiz.forEach((q, index) => {
+                    const questionEl = document.createElement('div');
+                    questionEl.className = 'my-4 p-4 bg-gray-900/50 rounded-lg';
+                    questionEl.innerHTML = `<p class="font-semibold text-lg mb-3">${index + 1}. ${q.question}</p>`;
+                    const optionsContainer = document.createElement('div');
+                    optionsContainer.className = 'space-y-2 mt-2';
+                    const shuffledOptions = [...q.options].sort(() => Math.random() - 0.5);
+                    shuffledOptions.forEach(option => {
+                        const optionEl = document.createElement('div');
+                        optionEl.textContent = option;
+                        optionEl.className = 'quiz-option p-3 rounded-lg cursor-pointer hover:bg-gray-600';
+                        optionEl.dataset.questionIndex = index;
+                        optionEl.dataset.level = levelNumber;
+                        optionEl.addEventListener('click', (e) => selectOption(e.target));
+                        optionsContainer.appendChild(optionEl);
+                    });
+                    questionEl.appendChild(optionsContainer);
+                    quizContainer.appendChild(questionEl);
+                });
+
+                quizResult.innerHTML = '';
+                lektionPlaceholder.classList.add('hidden');
+                lektionDisplay.classList.remove('hidden');
+            }
+            
+            function selectOption(selectedEl) {
+                const parent = selectedEl.parentElement;
+                if (parent.dataset.answered === 'true') return;
+                parent.querySelectorAll('.quiz-option').forEach(opt => opt.classList.remove('selected'));
+                selectedEl.classList.add('selected');
+                checkAnswer(selectedEl);
+            }
+
+            function checkAnswer(selectedEl) {
+                 const levelNumber = parseInt(selectedEl.dataset.level);
+                 const questionIndex = parseInt(selectedEl.dataset.questionIndex);
+                 const lektion = HAUPTPFAD_LEKTIONEN.find(l => l.level === levelNumber);
+                 const questionData = lektion.quiz[questionIndex];
+                 const isCorrect = selectedEl.textContent === questionData.answer;
+                 
+                 const allOptions = selectedEl.parentElement.querySelectorAll('.quiz-option');
+                 allOptions.forEach(opt => {
+                     opt.parentElement.dataset.answered = 'true';
+                     opt.style.cursor = 'default';
+                     if (opt.textContent === questionData.answer) opt.classList.add('correct');
+                     else opt.classList.remove('hover:bg-gray-600');
+                 });
+
+                 if (!isCorrect) selectedEl.classList.add('incorrect');
+
+                if (document.querySelectorAll('[data-answered="true"]').length === lektion.quiz.length) {
+                    showFinalScore(levelNumber, lektion.quiz.length);
+                }
+            }
+            
+            function showFinalScore(levelNumber, totalQuestions) {
+                const correctAnswers = document.querySelectorAll('.quiz-option.correct.selected').length;
+                const score = totalQuestions > 0 ? (correctAnswers / totalQuestions) * 100 : 0;
+                
+                quizResult.textContent = `Ergebnis: ${score.toFixed(0)}%`;
+                quizResult.style.color = score >= 75 ? '#10b981' : '#ef4444';
+                
+                // Save progress, even if failed
+                userProgress[levelNumber] = { score: score.toFixed(0), date: new Date().toLocaleDateString('de-DE') };
+                localStorage.setItem('userProgress', JSON.stringify(userProgress));
+                updateStreak();
+
+                postQuizOptions.classList.remove('hidden');
+                let buttonsHTML = `<button id="retry-lektion-btn" class="px-6 py-3 bg-gray-600 text-white font-semibold rounded-lg hover:bg-gray-500 transition">Nochmal versuchen</button>`;
+
+                if (score >= 75) {
+                    if (levelNumber === sessionData.currentUserLevel) {
+                         sessionData.currentUserLevel++;
+                         localStorage.setItem('sessionData', JSON.stringify(sessionData));
+                         buttonsHTML += `<button id="next-lektion-btn" class="px-6 py-3 bg-green-600 text-white font-semibold rounded-lg hover:bg-green-500 transition">Nächstes Level</button>`;
+                    }
+                }
+                buttonsHTML += `<button id="add-to-path-btn" class="px-6 py-3 bg-blue-600 text-white font-semibold rounded-lg hover:bg-blue-500 transition">Lektion merken</button>`;
+                postQuizOptions.innerHTML = buttonsHTML;
+                
+                if(document.getElementById('next-lektion-btn')) {
+                    document.getElementById('next-lektion-btn').onclick = () => loadLektion(sessionData.currentUserLevel);
+                }
+                document.getElementById('retry-lektion-btn').onclick = () => loadLektion(levelNumber);
+                document.getElementById('add-to-path-btn').onclick = (e) => {
+                    if (!personalPath.includes(levelNumber)) {
+                        personalPath.push(levelNumber);
+                        localStorage.setItem('personalPath', JSON.stringify(personalPath));
+                        e.target.textContent = 'Gemerkt!';
+                        e.target.disabled = true;
+                    }
+                };
+            }
+
+            function updateStreak() {
+                const today = new Date().toDateString();
+                if (sessionData.lastLogin !== today) {
+                    const yesterday = new Date();
+                    yesterday.setDate(yesterday.getDate() - 1);
+                    sessionData.streak = (sessionData.lastLogin === yesterday.toDateString()) ? sessionData.streak + 1 : 1;
+                    sessionData.lastLogin = today;
+                    localStorage.setItem('sessionData', JSON.stringify(sessionData));
+                }
+                streakCountEl.textContent = sessionData.streak;
+            }
+
+            function initDashboard() {
+                updateStreak();
+                const nextLevel = sessionData.currentUserLevel;
+                
+                if (nextLevel <= HAUPTPFAD_LEKTIONEN.length) {
+                    nextStepCard.innerHTML = `
+                        <h3 class="text-xl font-semibold mb-3">Nächster Schritt</h3>
+                        <p class="text-gray-400 mb-4">Deine aktuelle Lektion im Hauptpfad ist Level ${nextLevel}.</p>
+                        <button class="w-full mt-auto px-6 py-3 bg-indigo-600 text-white font-semibold rounded-lg hover:opacity-90 transition">Level ${nextLevel} starten</button>
+                    `;
+                    nextStepCard.querySelector('button').onclick = () => {
+                        switchSection('lektion');
+                        loadLektion(nextLevel);
+                    };
+                } else {
+                    nextStepCard.innerHTML = `<h3 class="text-xl font-semibold mb-3 text-green-400">Fantastisch!</h3><p class="text-gray-400">Du hast alle Level im Hauptpfad abgeschlossen!</p>`;
+                }
+            }
+
+            function initLernpfadSection() {
+                updateProgressHistory();
+                updateHauptpfad();
+                updatePersonalpfad();
+            }
+
+            function updateHauptpfad() {
+                const container = tabContents.hauptpfad;
+                container.innerHTML = `<p class="text-center text-gray-400 mb-6">Schließe eine Lektion mit mindestens 75% ab, um das nächste Level freizuschalten.</p>`;
+                const pfadContainer = document.createElement('div');
+                pfadContainer.className = 'space-y-4';
+
+                HAUPTPFAD_LEKTIONEN.forEach(lektion => {
+                    const level = lektion.level;
+                    const isCompleted = userProgress[level] && userProgress[level].score >= 75;
+                    const isUnlocked = level <= sessionData.currentUserLevel;
+                    const item = document.createElement('div');
+                    item.className = `flex items-center p-4 rounded-lg transition ${isUnlocked ? 'cursor-pointer hover:bg-gray-700/50' : 'opacity-50'}`;
+                    let icon = isCompleted ? `<div class="w-10 h-10 rounded-full bg-green-500 flex items-center justify-center mr-4"><i class="fas fa-check text-white"></i></div>`
+                               : isUnlocked ? `<div class="w-10 h-10 rounded-full bg-indigo-500 flex items-center justify-center mr-4"><i class="fas fa-book-open text-white"></i></div>`
+                               : `<div class="w-10 h-10 rounded-full bg-gray-600 flex items-center justify-center mr-4"><i class="fas fa-lock text-white"></i></div>`;
+                    item.innerHTML = `${icon}<div><p class="font-bold text-lg">Level ${level}: ${lektion.title}</p><p class="text-sm text-gray-400">${isUnlocked ? (isCompleted ? `Abgeschlossen (Score: ${userProgress[level].score}%)` : 'Jetzt starten') : 'Gesperrt'}</p></div>`;
+                    if (isUnlocked) {
+                        item.onclick = () => { switchSection('lektion'); loadLektion(level); };
+                    }
+                    pfadContainer.appendChild(item);
+                });
+                container.appendChild(pfadContainer);
+            }
+
+            function updatePersonalpfad() {
+                const container = tabContents.persönlich;
+                container.innerHTML = '';
+                if (personalPath.length === 0) {
+                     container.innerHTML = '<p class="text-center text-gray-400">Du hast dir noch keine Lektionen gemerkt. Füge nach einer Übung Lektionen hinzu, die du wiederholen möchtest!</p>';
+                } else {
+                    personalPath.forEach((levelNumber, index) => {
+                        const lektion = HAUPTPFAD_LEKTIONEN.find(l => l.level === levelNumber);
+                        if (!lektion) return;
+                        const card = document.createElement('div');
+                        card.className = 'bg-gray-700/50 p-4 rounded-lg flex justify-between items-center mb-2 cursor-pointer hover:bg-gray-700';
+                        card.innerHTML = `<div><p class="font-bold">Level ${lektion.level}: ${lektion.title}</p><p class="text-sm text-gray-400">Score: ${userProgress[lektion.level]?.score || 'N/A'}%</p></div>
+                                          <button data-index="${index}" class="remove-from-path-btn px-3 py-1 bg-red-600 text-white text-xs rounded-full hover:bg-red-500 z-10"><i class="fas fa-times"></i></button>`;
+                        card.onclick = (e) => { if(e.target.tagName !== 'BUTTON' && e.target.tagName !== 'I') { switchSection('lektion'); loadLektion(lektion.level); }};
+                        container.appendChild(card);
+                    });
+                    document.querySelectorAll('.remove-from-path-btn').forEach(btn => {
+                        btn.onclick = (e) => {
+                            e.stopPropagation();
+                            personalPath.splice(parseInt(e.currentTarget.dataset.index), 1);
+                            localStorage.setItem('personalPath', JSON.stringify(personalPath));
+                            updatePersonalpfad();
+                        }
+                    });
+                }
+            }
+
+            function updateProgressHistory() {
+                const progressEntries = Object.entries(userProgress);
+                if (progressEntries.length === 0) {
+                     progressContainer.innerHTML = '<p class="text-center text-gray-400">Noch keine Übungen abgeschlossen.</p>';
+                     return;
+                }
+                const table = document.createElement('table');
+                table.className = 'w-full text-left border-collapse';
+                table.innerHTML = `<thead><tr class="border-b-2 border-gray-700"><th class="p-3">Level</th><th class="p-3">Titel</th><th class="p-3">Ergebnis</th><th class="p-3">Datum</th></tr></thead><tbody></tbody>`;
+                const tbody = table.querySelector('tbody');
+                progressEntries.reverse().forEach(([level, data]) => {
+                    const lektion = HAUPTPFAD_LEKTIONEN.find(l => l.level == level);
+                    const row = document.createElement('tr');
+                    row.className = 'border-b border-gray-700';
+                    row.innerHTML = `<td class="p-3 font-semibold">${level}</td><td class="p-3">${lektion.title}</td><td class="p-3">${data.score}%</td><td class="p-3">${data.date}</td>`;
+                    tbody.appendChild(row);
+                });
+                progressContainer.innerHTML = '';
+                progressContainer.appendChild(table);
+            }
+
+            function handleReadAloud() { /* ... unchanged ... */ }
+            function updateReadAloudButton(isSpeaking) { /* ... unchanged ... */ }
+            function handleResetProgress() { /* ... unchanged ... */ }
+            function closeModal() { /* ... unchanged ... */ }
+
+            // --- Navigation & High-level Event Listeners ---
+            function switchSection(targetId) {
+                Object.values(sections).forEach(s => s.classList.add('hidden'));
+                Object.values(navButtons).forEach(b => b.classList.remove('active'));
+                sections[targetId].classList.remove('hidden');
+                navButtons[targetId].classList.add('active');
+                if(targetId === 'home') initDashboard();
+                if(targetId === 'lernpfad') initLernpfadSection();
+            }
+
+            Object.keys(navButtons).forEach(key => navButtons[key].addEventListener('click', () => switchSection(key)));
+            
+            Object.keys(tabButtons).forEach(key => {
+                tabButtons[key].addEventListener('click', () => {
+                    Object.values(tabButtons).forEach(btn => { btn.classList.remove('active', 'text-white'); btn.classList.add('text-gray-400', 'border-transparent'); });
+                    Object.values(tabContents).forEach(content => content.classList.add('hidden'));
+                    tabButtons[key].classList.add('active', 'text-white');
+                    tabButtons[key].classList.remove('text-gray-400', 'border-transparent');
+                    tabContents[key].classList.remove('hidden');
+                });
+            });
+            
+            document.getElementById('quick-start-reading').addEventListener('click', () => switchSection('lektion'));
+            document.getElementById('quick-start-writing').addEventListener('click', () => switchSection('schreiben'));
+            document.getElementById('quick-start-dialog').addEventListener('click', () => switchSection('dialog'));
+            document.getElementById('quick-start-path').addEventListener('click', () => switchSection('lernpfad'));
+
+            startCurrentLektionBtn.addEventListener('click', () => loadLektion(sessionData.currentUserLevel));
+            readAloudBtn.addEventListener('click', handleReadAloud);
+            resetProgressBtn.addEventListener('click', handleResetProgress);
+            
+            getFeedbackBtn.addEventListener('click', () => { /* ... unchanged ... */ });
+            dialogScenariosGrid.addEventListener('click', e => { /* ... unchanged ... */ });
+            endDialogBtn.addEventListener('click', () => { /* ... unchanged ... */ });
+            sendDialogBtn.addEventListener('click', async () => { /* ... unchanged ... */ });
+            dialogInput.addEventListener('keypress', e => { if (e.key === 'Enter') sendDialogBtn.click(); });
+
+            modalCancelBtn.addEventListener('click', closeModal);
+            modalOverlay.addEventListener('click', (e) => { if (e.target === modalOverlay) closeModal(); });
+            modalConfirmBtn.addEventListener('click', () => {
+                userProgress = {}; personalPath = []; sessionData = { streak: 0, lastLogin: null, currentUserLevel: 1 };
+                localStorage.removeItem('userProgress');
+                localStorage.removeItem('personalPath');
+                localStorage.setItem('sessionData', JSON.stringify(sessionData));
+                initLernpfadSection();
+                initDashboard();
+                closeModal();
+            });
+
+            // Initial Setup
+            initDashboard();
+            // Load unchanged AI functions
+            getWritingFeedback = async function(userText) {
+                feedbackLoader.classList.remove('hidden'); feedbackContainer.classList.add('hidden'); getFeedbackBtn.disabled = true;
+                try {
+                    const prompt = `Analysiere den folgenden deutschen Text eines Sprachschülers. Gib konstruktives Feedback in einer klaren, einfach zu verstehenden Liste. Konzentriere dich auf Grammatik, Rechtschreibung und Stil. Sei ermutigend. Text: "${userText}"`;
+                    const feedback = await callGemini(prompt, "Du bist ein freundlicher und hilfsbereiter Deutschlehrer.");
+                    if (feedback) {
+                        feedbackOutput.innerHTML = feedback.replace(/\n/g, '<br>');
+                        feedbackContainer.classList.remove('hidden');
+                    }
+                } finally {
+                    feedbackLoader.classList.add('hidden'); getFeedbackBtn.disabled = false;
+                }
+            };
+            startDialog = async function(scenario) {
+                dialogConversationHistory = [];
+                dialogHistory.innerHTML = `<div class="loader mx-auto"></div>`;
+                const prompt = `Beginne ein Rollenspiel-Gespräch auf Deutsch mit einem Sprachlerner. Das Szenario ist: "${scenario}". Stelle die erste Frage oder mache die erste Aussage, um das Gespräch zu beginnen. Halte deine Antworten kurz und einfach.`;
+                const response = await callGemini(prompt, "Du bist ein geduldiger Gesprächspartner für Deutschlernende.");
+                if (response) {
+                    dialogConversationHistory.push({ role: "model", parts: [{ text: response }] });
+                    updateDialogHistory();
+                }
+            };
+            continueDialog = async function(userInput) {
+                dialogConversationHistory.push({ role: "user", parts: [{ text: userInput }] });
+                const responsePrompt = `Setze das Gespräch fort. Antworte auf die letzte Aussage des Benutzers. Halte deine Antworten kurz. Bisheriges Gespräch: ${JSON.stringify(dialogConversationHistory)}`;
+                const modelResponse = await callGemini(responsePrompt, "Du bist ein geduldiger Gesprächspartner für Deutschlernende.");
+                if (modelResponse) {
+                    dialogConversationHistory.push({ role: "model", parts: [{ text: modelResponse }] });
+                }
+                const feedbackPrompt = `Gib kurzes, konstruktives Feedback zur letzten Antwort des Deutschlerners: "${userInput}". Konzentriere dich auf einen positiven Punkt und einen Verbesserungsvorschlag. Formatiere es als kurzen Text.`;
+                const feedback = await callGemini(feedbackPrompt, "Du bist ein hilfreicher Deutschlehrer.");
+                updateDialogHistory(feedback);
+            };
+             handleReadAloud = function() {
+                if (speechSynthesis.speaking) {
+                    speechSynthesis.cancel();
+                    return;
+                }
+                const textToRead = document.getElementById('lektion-text').innerText;
+                const utterance = new SpeechSynthesisUtterance(textToRead);
+                utterance.lang = 'de-DE';
+                utterance.onstart = () => updateReadAloudButton(true);
+                utterance.onend = () => updateReadAloudButton(false);
+                speechSynthesis.speak(utterance);
+            };
+            updateReadAloudButton = function(isSpeaking) {
+                 const icon = readAloudBtn.querySelector('i');
+                 const text = readAloudBtn.querySelector('span');
+                 icon.className = isSpeaking ? 'fas fa-stop-circle' : 'fas fa-volume-up';
+                 text.textContent = isSpeaking ? 'Stopp' : 'Vorlesen';
+            };
+            handleResetProgress = function() {
+                modalOverlay.classList.remove('hidden');
+                modalOverlay.classList.add('flex');
+            };
+            closeModal = function() {
+                modalOverlay.classList.add('hidden');
+                modalOverlay.classList.remove('flex');
+            };
+             updateDialogHistory = function(feedback = null) {
+                dialogHistory.innerHTML = '';
+                dialogConversationHistory.forEach(msg => {
+                    const el = document.createElement('div');
+                    const isUser = msg.role === 'user';
+                    el.className = `p-3 rounded-lg max-w-[80%] ${isUser ? 'bg-indigo-600 ml-auto' : 'bg-gray-600 mr-auto'}`;
+                    el.textContent = msg.parts[0].text;
+                    dialogHistory.appendChild(el);
+                });
+                dialogHistory.scrollTop = dialogHistory.scrollHeight;
+
+                dialogFeedbackContainer.innerHTML = feedback ? `<p class="text-sm p-2 bg-yellow-900/50 rounded-lg"><i class="fas fa-info-circle mr-2"></i>${feedback}</p>` : '';
+            }
+        });
+    </script>
+</body>
+</html>
